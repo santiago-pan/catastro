@@ -265,9 +265,11 @@
         }
 
         if (data.type === 'progress') {
-          const msg = data.status === 'error' ? (data.message || 'Error') : '';
-          const label = data.status === 'fetching' ? 'consultando...' : (data.status === 'done' ? 'descargada' : '');
-          upsertRow(data.ref, data.status, data.status === 'error' ? msg : label);
+          let msg = '';
+          if (data.status === 'fetching') msg = 'consultando...';
+          else if (data.status === 'done') msg = data.area != null ? `${data.area.toLocaleString('es-ES')} m²` : 'descargada';
+          else if (data.status === 'error') msg = data.message || 'Error';
+          upsertRow(data.ref, data.status, msg);
         }
 
         if (data.type === 'complete') {

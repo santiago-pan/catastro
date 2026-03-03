@@ -72,10 +72,37 @@ async function parseGml(xmlString, ref14) {
 
   const members = fc['member'] || [];
   const polygons = [];
+  let area = null;
+  let label = null;
+  let referencePoint = null;
+  let beginLifespan = null;
 
   for (const member of members) {
     const parcel = member['CadastralParcel']?.[0];
     if (!parcel) continue;
+
+    // Extra metadata fields
+    const areaNode = parcel['areaValue']?.[0];
+    if (areaNode != null) {
+      const raw = typeof areaNode === 'object' ? areaNode._ : areaNode;
+      area = raw != null ? Number(raw) : null;
+    }
+
+    const labelNode = parcel['label']?.[0];
+    if (labelNode != null) label = String(typeof labelNode === 'object' ? labelNode._ : labelNode);
+
+    const lifeNode = parcel['beginLifespanVersion']?.[0];
+    if (lifeNode != null) {
+      const raw = typeof lifeNode === 'object' ? lifeNode._ : lifeNode;
+      beginLifespan = raw ? String(raw).slice(0, 10) : null; // keep YYYY-MM-DD only
+    }
+
+    const posNode = parcel['referencePoint']?.[0]?.['Point']?.[0]?.['pos']?.[0];
+    if (posNode != null) {
+      const raw = typeof posNode === 'object' ? posNode._ : posNode;
+      const nums = String(raw).trim().split(/\s+/).map(Number);
+      if (nums.length >= 2) referencePoint = { lon: nums[1], lat: nums[0] };
+    }
 
     const geomWrapper = parcel['geometry']?.[0];
     if (!geomWrapper) continue;
@@ -108,7 +135,7 @@ async function parseGml(xmlString, ref14) {
     }
   }
 
-  return { ref14, polygons };
+  return { ref14, polygons, area, label, referencePoint, beginLifespan };
 }
 
 // --- KML generation ---
@@ -121,10 +148,30 @@ function ringToKmlCoords(ring) {
   return ring.map(({ lon, lat }) => `${lon},${lat},0`).join(' ');
 }
 
+function buildParcelDescription(ref14, area, beginLifespan) {
+  const lines = [];
+  if (area != null) lines.push(`Superficie: ${area.toLocaleString('es-ES')} m²`);
+  if (beginLifespan) lines.push(`Alta: ${beginLifespan}`);
+  lines.push(`Referencia: ${ref14}`);
+  return escapeXml(lines.join('\n'));
+}
+
+function buildExtendedData(area, label, beginLifespan) {
+  const entries = [];
+  if (area != null) entries.push(`    <Data name="area"><value>${area}</value></Data>`);
+  if (label)        entries.push(`    <Data name="label"><value>${escapeXml(label)}</value></Data>`);
+  if (beginLifespan) entries.push(`    <Data name="beginLifespan"><value>${escapeXml(beginLifespan)}</value></Data>`);
+  if (entries.length === 0) return '';
+  return `\n    <ExtendedData>\n${entries.join('\n')}\n    </ExtendedData>`;
+}
+
 function buildKml(parcels) {
   const placemarks = [];
 
-  for (const { ref14, polygons } of parcels) {
+  for (const { ref14, polygons, area, label, beginLifespan } of parcels) {
+    const description = buildParcelDescription(ref14, area, beginLifespan);
+    const extendedData = buildExtendedData(area, label, beginLifespan);
+
     for (const { exterior, interiors } of polygons) {
       const innerBoundaries = interiors
         .map(
@@ -140,6 +187,7 @@ function buildKml(parcels) {
       placemarks.push(`
     <Placemark>
       <name>${escapeXml(ref14)}</name>
+      <description>${description}</description>${extendedData}
       <Polygon>
         <outerBoundaryIs>
           <LinearRing>
@@ -207,7 +255,7 @@ app.get('/api/parcels/stream', async (req, res) => {
         sendSseEvent(res, { type: 'progress', index: i + 1, total: refs.length, ref: ref14, status: 'error', message: 'Parcela no encontrada' });
       } else {
         results.push(parcel);
-        sendSseEvent(res, { type: 'progress', index: i + 1, total: refs.length, ref: ref14, status: 'done' });
+        sendSseEvent(res, { type: 'progress', index: i + 1, total: refs.length, ref: ref14, status: 'done', area: parcel.area });
       }
     } catch (err) {
       sendSseEvent(res, { type: 'progress', index: i + 1, total: refs.length, ref: ref14, status: 'error', message: err.message });
