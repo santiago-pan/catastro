@@ -1,0 +1,18 @@
+{
+  "name": "catastro-web",
+  "version": "1.0.0",
+  "description": "Web interface for Spanish cadastral parcel KML downloader",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "xml2js": "^0.6.2"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

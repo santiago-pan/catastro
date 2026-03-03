@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Catastro KML Downloader</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f5f5f5;
+      color: #222;
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 2rem 1rem;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+      padding: 2rem;
+      width: 100%;
+      max-width: 680px;
+    }
+
+    h1 {
+      font-size: 1.4rem;
+      font-weight: 700;
+      margin-bottom: 0.25rem;
+    }
+
+    .subtitle {
+      color: #666;
+      font-size: 0.9rem;
+      margin-bottom: 1.5rem;
+    }
+
+    label {
+      display: block;
+      font-weight: 600;
+      font-size: 0.9rem;
+      margin-bottom: 0.4rem;
+    }
+
+    textarea {
+      width: 100%;
+      height: 180px;
+      font-family: monospace;
+      font-size: 0.82rem;
+      border: 1.5px solid #ccc;
+      border-radius: 6px;
+      padding: 0.6rem 0.75rem;
+      resize: vertical;
+      line-height: 1.5;
+      color: #222;
+      background: #fafafa;
+      transition: border-color 0.15s;
+    }
+
+    textarea:focus {
+      outline: none;
+      border-color: #3a7bd5;
+      background: #fff;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-top: 0.75rem;
+    }
+
+    button {
+      padding: 0.55rem 1.4rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      background: #3a7bd5;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+
+    button:hover:not(:disabled) { background: #2f65b5; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    #status {
+      font-size: 0.88rem;
+      color: #555;
+      min-height: 1.2rem;
+    }
+
+    #status.ok  { color: #2a8a3e; font-weight: 600; }
+    #status.err { color: #c0392b; font-weight: 600; }
+
+    .divider {
+      border: none;
+      border-top: 1px solid #eee;
+      margin: 1.25rem 0;
+    }
+
+    #progress-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      font-family: monospace;
+      font-size: 0.82rem;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.25rem 0.4rem;
+      border-radius: 4px;
+      background: #f8f8f8;
+    }
+
+    .row .icon {
+      width: 1.1rem;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .row .ref {
+      flex: 1;
+      letter-spacing: 0.03em;
+    }
+
+    .row .msg {
+      color: #888;
+      font-size: 0.78rem;
+    }
+
+    /* States */
+    .row.fetching { background: #eef4ff; }
+    .row.done     { background: #edfaf1; }
+    .row.error    { background: #fff0f0; }
+
+    .row.done  .icon::before { content: '✓'; color: #2a8a3e; font-weight: 700; }
+    .row.error .icon::before { content: '✗'; color: #c0392b; font-weight: 700; }
+
+    /* Spinner */
+    .spinner {
+      display: inline-block;
+      width: 1rem;
+      height: 1rem;
+      border: 2px solid #3a7bd5;
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Catastro KML Downloader</h1>
+    <p class="subtitle">Introduce las referencias catastrales (una por línea) y descarga el KML con todas las parcelas.</p>
+
+    <label for="refs">Referencias catastrales</label>
+    <textarea
+      id="refs"
+      placeholder="15043A007000390000XU&#10;15043A007000430000XH&#10;15043A008000280000XL&#10;..."
+      spellcheck="false"
+    ></textarea>
+
+    <div class="actions">
+      <button id="btn">Descargar KML</button>
+      <span id="status"></span>
+    </div>
+
+    <hr class="divider" id="divider" style="display:none">
+    <div id="progress-list"></div>
+  </div>
+
+  <script>
+    const textarea = document.getElementById('refs');
+    const btn = document.getElementById('btn');
+    const statusEl = document.getElementById('status');
+    const progressList = document.getElementById('progress-list');
+    const divider = document.getElementById('divider');
+
+    function refcat14(raw) {
+      return raw.replace(/\s+/g, '').toUpperCase().slice(0, 14);
+    }
+
+    function setStatus(text, type = '') {
+      statusEl.textContent = text;
+      statusEl.className = type;
+    }
+
+    function upsertRow(ref, state, msg = '') {
+      const id = `row-${ref}`;
+      let row = document.getElementById(id);
+
+      if (!row) {
+        row = document.createElement('div');
+        row.id = id;
+        row.className = 'row';
+        row.innerHTML = `<span class="icon"></span><span class="ref">${ref}</span><span class="msg"></span>`;
+        progressList.appendChild(row);
+      }
+
+      row.className = `row ${state}`;
+
+      const iconEl = row.querySelector('.icon');
+      const msgEl = row.querySelector('.msg');
+
+      if (state === 'fetching') {
+        iconEl.innerHTML = '<span class="spinner"></span>';
+      } else {
+        iconEl.innerHTML = '';
+      }
+
+      msgEl.textContent = msg;
+    }
+
+    function triggerDownload(kmlString, filename) {
+      const blob = new Blob([kmlString], { type: 'application/vnd.google-earth.kml+xml' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    btn.addEventListener('click', () => {
+      const lines = textarea.value.split('\n').map(l => l.trim()).filter(Boolean);
+      if (lines.length === 0) {
+        setStatus('Introduce al menos una referencia catastral.', 'err');
+        return;
+      }
+
+      const refs = [...new Set(lines.map(refcat14).filter(r => r.length === 14))];
+      if (refs.length === 0) {
+        setStatus('Las referencias deben tener al menos 14 caracteres.', 'err');
+        return;
+      }
+
+      // Reset UI
+      btn.disabled = true;
+      progressList.innerHTML = '';
+      divider.style.display = '';
+      setStatus('Iniciando...', '');
+
+      const url = `/api/parcels/stream?refs=${encodeURIComponent(refs.join(','))}`;
+      const source = new EventSource(url);
+
+      source.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+
+        if (data.type === 'start') {
+          setStatus(`Descargando ${data.total} parcela${data.total !== 1 ? 's' : ''}...`);
+        }
+
+        if (data.type === 'progress') {
+          const msg = data.status === 'error' ? (data.message || 'Error') : '';
+          const label = data.status === 'fetching' ? 'consultando...' : (data.status === 'done' ? 'descargada' : '');
+          upsertRow(data.ref, data.status, data.status === 'error' ? msg : label);
+        }
+
+        if (data.type === 'complete') {
+          source.close();
+          setStatus('¡Listo! Descargando archivo KML...', 'ok');
+          triggerDownload(data.kml, data.filename || 'parcelas.kml');
+          btn.disabled = false;
+        }
+
+        if (data.type === 'error') {
+          source.close();
+          setStatus(data.message, 'err');
+          btn.disabled = false;
+        }
+      };
+
+      source.onerror = () => {
+        source.close();
+        setStatus('Error de conexión con el servidor.', 'err');
+        btn.disabled = false;
+      };
+    });
+  </script>
+</body>
+</html>

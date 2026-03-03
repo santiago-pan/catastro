@@ -1,0 +1,7 @@
+node_modules/
+
+# Temp files from GML fetching
+_tmp*
+
+# Generated KML output
+parcelas_*.kml
