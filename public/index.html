@@ -168,12 +168,16 @@
     <label for="refs">Referencias catastrales</label>
     <textarea
       id="refs"
-      placeholder="15043A007000390000XU&#10;15043A007000430000XH&#10;15043A008000280000XL&#10;..."
+      placeholder="Pega aquí las referencias catastrales, una por línea.&#10;Se aceptan referencias de 14 o 20 caracteres.&#10;Ejemplo: 1234567AB1234A0001XY"
       spellcheck="false"
     ></textarea>
 
     <div class="actions">
       <button id="btn">Descargar KML</button>
+      <label for="color" style="font-size:0.85rem;font-weight:600;display:flex;align-items:center;gap:0.35rem;cursor:pointer;">
+        <input type="color" id="color" value="#ff6600" style="width:2rem;height:2rem;border:none;padding:0;cursor:pointer;border-radius:4px;">
+        Color
+      </label>
       <span id="status"></span>
     </div>
 
@@ -254,7 +258,8 @@
       divider.style.display = '';
       setStatus('Iniciando...', '');
 
-      const url = `/api/parcels/stream?refs=${encodeURIComponent(refs.join(','))}`;
+      const color = document.getElementById('color').value;
+      const url = `/api/parcels/stream?refs=${encodeURIComponent(refs.join(','))}&color=${encodeURIComponent(color)}`;
       const source = new EventSource(url);
 
       source.onmessage = (event) => {

@@ -140,6 +140,14 @@ async function parseGml(xmlString, ref14) {
 
 // --- KML generation ---
 
+function hexToKmlColor(hex, alpha = '7f') {
+  // Converts "#RRGGBB" to KML's "AABBGGRR" format
+  const r = hex.slice(1, 3);
+  const g = hex.slice(3, 5);
+  const b = hex.slice(5, 7);
+  return `${alpha}${b}${g}${r}`;
+}
+
 function escapeXml(str) {
   return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
@@ -165,7 +173,7 @@ function buildExtendedData(area, label, beginLifespan) {
   return `\n    <ExtendedData>\n${entries.join('\n')}\n    </ExtendedData>`;
 }
 
-function buildKml(parcels) {
+function buildKml(parcels, fillColor, outlineColor) {
   const placemarks = [];
 
   for (const { ref14, polygons, area, label, beginLifespan } of parcels) {
@@ -186,6 +194,7 @@ function buildKml(parcels) {
 
       placemarks.push(`
     <Placemark>
+      <styleUrl>#parcel</styleUrl>
       <name>${escapeXml(ref14)}</name>
       <description>${description}</description>${extendedData}
       <Polygon>
@@ -201,7 +210,16 @@ function buildKml(parcels) {
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2">
-  <Document>${placemarks.join('')}
+  <Document>
+    <Style id="parcel">
+      <LineStyle>
+        <color>${outlineColor}</color>
+        <width>2</width>
+      </LineStyle>
+      <PolyStyle>
+        <color>${fillColor}</color>
+      </PolyStyle>
+    </Style>${placemarks.join('')}
   </Document>
 </kml>`;
 }
@@ -221,6 +239,11 @@ app.get('/api/parcels/stream', async (req, res) => {
   const refsParam = req.query.refs || '';
   const rawRefs = refsParam.split(',').map(r => r.trim()).filter(Boolean);
   const refs = [...new Set(rawRefs.map(refcat14).filter(r => r.length === 14))];
+
+  const rawColor = req.query.color || '#ff6600';
+  const color = /^#[0-9a-fA-F]{6}$/.test(rawColor) ? rawColor : '#ff6600';
+  const fillColor    = hexToKmlColor(color, '7f');
+  const outlineColor = hexToKmlColor(color, 'ff');
 
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
@@ -267,7 +290,7 @@ app.get('/api/parcels/stream', async (req, res) => {
   }
 
   if (!aborted) {
-    const kml = buildKml(results);
+    const kml = buildKml(results, fillColor, outlineColor);
     sendSseEvent(res, { type: 'complete', kml, filename: 'parcelas.kml' });
   }
 
