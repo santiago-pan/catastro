@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Catastro KML Downloader</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/@mapbox/togeojson@0.16.0/togeojson.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f5f5f5;
+      color: #222;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 1.5rem 1rem;
+      gap: 1.25rem;
+    }
+
+    #map-container {
+      width: 100%;
+      max-width: 1100px;
+      border-radius: 10px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+      overflow: hidden;
+    }
+
+    #map { height: 500px; width: 100%; }
+
+    .card {
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+      padding: 1.5rem 2rem;
+      width: 100%;
+      max-width: 1100px;
+    }
+
+    h1 { font-size: 1.4rem; font-weight: 700; margin-bottom: 0.2rem; }
+
+    .subtitle { color: #666; font-size: 0.9rem; margin-bottom: 1.25rem; }
+
+    label { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 0.4rem; }
+
+    textarea {
+      width: 100%;
+      height: 140px;
+      font-family: monospace;
+      font-size: 0.82rem;
+      border: 1.5px solid #ccc;
+      border-radius: 6px;
+      padding: 0.6rem 0.75rem;
+      resize: vertical;
+      line-height: 1.5;
+      color: #222;
+      background: #fafafa;
+      transition: border-color 0.15s;
+    }
+    textarea:focus { outline: none; border-color: #3a7bd5; background: #fff; }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-top: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    button {
+      padding: 0.55rem 1.3rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+
+    #btn-map { background: #3a7bd5; color: #fff; }
+    #btn-map:hover:not(:disabled) { background: #2f65b5; }
+
+    #btn-download { background: #fff; color: #3a7bd5; border: 1.5px solid #3a7bd5; }
+    #btn-download:hover:not(:disabled) { background: #f0f5ff; }
+
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .color-label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      cursor: pointer;
+      margin-left: auto;
+    }
+    #color { width: 2rem; height: 2rem; border: none; padding: 0; cursor: pointer; border-radius: 4px; }
+
+    #status { font-size: 0.88rem; color: #555; width: 100%; min-height: 1.2rem; margin-top: 0.15rem; }
+    #status.ok  { color: #2a8a3e; font-weight: 600; }
+    #status.err { color: #c0392b; font-weight: 600; }
+
+    .progress-wrap { display: none; margin-top: 0.75rem; }
+
+    .progress-bar-track {
+      width: 100%; height: 6px;
+      background: #e5e7eb;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%; width: 0%;
+      background: #3a7bd5;
+      border-radius: 99px;
+      transition: width 0.2s ease;
+    }
+    .progress-label { font-size: 0.8rem; color: #666; margin-top: 0.3rem; }
+  </style>
+</head>
+<body>
+  <div id="map-container">
+    <div id="map"></div>
+  </div>
+
+  <div class="card">
+    <h1>Catastro KML Downloader</h1>
+    <p class="subtitle">Introduce las referencias catastrales (una por línea) para visualizarlas en el mapa o descargar el KML.</p>
+
+    <label for="refs">Referencias catastrales</label>
+    <textarea
+      id="refs"
+      placeholder="Pega aquí las referencias catastrales, una por línea.&#10;Se aceptan referencias de 14 o 20 caracteres.&#10;Ejemplo: 1234567AB1234A0001XY"
+      spellcheck="false"
+    ></textarea>
+
+    <div class="actions">
+      <button id="btn-map">Ver en mapa</button>
+      <button id="btn-download">Descargar KML</button>
+      <label for="color" class="color-label">
+        <input type="color" id="color" value="#ff6600">
+        Color
+      </label>
+    </div>
+    <span id="status"></span>
+
+    <div class="progress-wrap" id="progress-wrap">
+      <div class="progress-bar-track">
+        <div class="progress-bar-fill" id="progress-fill"></div>
+      </div>
+      <div class="progress-label" id="progress-label"></div>
+    </div>
+  </div>
+
+  <script>
+    // -------------------------------------------------------------------------
+    // Constants
+    // -------------------------------------------------------------------------
+    const WFS_URL = 'https://ovc.catastro.meh.es/INSPIRE/wfsCP.aspx';
+
+    // -------------------------------------------------------------------------
+    // DOM refs
+    // -------------------------------------------------------------------------
+    const textarea      = document.getElementById('refs');
+    const btnMap        = document.getElementById('btn-map');
+    const btnDownload   = document.getElementById('btn-download');
+    const statusEl      = document.getElementById('status');
+    const progressWrap  = document.getElementById('progress-wrap');
+    const progressFill  = document.getElementById('progress-fill');
+    const progressLabel = document.getElementById('progress-label');
+
+    // -------------------------------------------------------------------------
+    // Map (initialized immediately)
+    // -------------------------------------------------------------------------
+    let parcelLayer = null;
+
+    const map = L.map('map').setView([40.4168, -3.7038], 6);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+
+    // -------------------------------------------------------------------------
+    // Utilities
+    // -------------------------------------------------------------------------
+    function refcat14(raw) {
+      return raw.replace(/\s+/g, '').toUpperCase().slice(0, 14);
+    }
+
+    function setStatus(text, type = '') {
+      statusEl.textContent = text;
+      statusEl.className = type;
+    }
+
+    function setProgress(done, total) {
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      progressFill.style.width = pct + '%';
+      progressLabel.textContent = `${done} / ${total} parcelas (${pct}%)`;
+    }
+
+    function sleep(ms) {
+      return new Promise(r => setTimeout(r, ms));
+    }
+
+    function escapeXml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function hexToKmlColor(hex, alpha = '7f') {
+      const r = hex.slice(1, 3);
+      const g = hex.slice(3, 5);
+      const b = hex.slice(5, 7);
+      return `${alpha}${b}${g}${r}`;
+    }
+
+    // -------------------------------------------------------------------------
+    // GML fetching
+    // -------------------------------------------------------------------------
+    function buildWfsUrl(ref14) {
+      return `${WFS_URL}?service=wfs&version=2.0.0&request=GetFeature` +
+             `&STOREDQUERIE_ID=GetParcel&refcat=${ref14}&srsname=EPSG::4326`;
+    }
+
+    async function fetchParcelGml(ref14) {
+      const res = await fetch(buildWfsUrl(ref14), { signal: AbortSignal.timeout(30_000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.text();
+    }
+
+    // -------------------------------------------------------------------------
+    // GML parsing (browser DOMParser — replaces xml2js)
+    // -------------------------------------------------------------------------
+
+    // Get first descendant element matching a local name (namespace-agnostic)
+    function gmlFirst(parent, localName) {
+      const all = parent.getElementsByTagName('*');
+      for (const el of all) {
+        if (el.localName === localName) return el;
+      }
+      return null;
+    }
+
+    // Get all descendant elements matching a local name
+    function gmlAll(parent, localName) {
+      const result = [];
+      const all = parent.getElementsByTagName('*');
+      for (const el of all) {
+        if (el.localName === localName) result.push(el);
+      }
+      return result;
+    }
+
+    // Get direct children matching a local name
+    function gmlChildren(parent, localName) {
+      const result = [];
+      for (const child of parent.children) {
+        if (child.localName === localName) result.push(child);
+      }
+      return result;
+    }
+
+    function parsePosListToRing(posListText) {
+      const nums = posListText.trim().split(/\s+/).map(Number);
+      const ring = [];
+      for (let i = 0; i + 1 < nums.length; i += 2) {
+        // GML EPSG:4326 order is lat/lon — swap to lon/lat for KML
+        ring.push({ lon: nums[i + 1], lat: nums[i] });
+      }
+      return ring;
+    }
+
+    function extractPolygonFromPatch(ppEl) {
+      const exteriorEl = gmlFirst(gmlFirst(ppEl, 'exterior') || ppEl, 'posList');
+      if (!exteriorEl) return null;
+
+      const exterior = parsePosListToRing(exteriorEl.textContent);
+
+      const interiorEls = gmlAll(ppEl, 'interior');
+      const interiors = interiorEls
+        .map(el => gmlFirst(el, 'posList'))
+        .filter(Boolean)
+        .map(el => parsePosListToRing(el.textContent));
+
+      return { exterior, interiors };
+    }
+
+    function parseGml(xmlString, ref14) {
+      const doc = new DOMParser().parseFromString(xmlString, 'text/xml');
+
+      const fcEl = doc.documentElement;
+      if (fcEl.getAttribute('numberReturned') === '0') {
+        return { ref14, polygons: [] };
+      }
+
+      const members = gmlAll(fcEl, 'member');
+      const polygons = [];
+      let area = null;
+      let label = null;
+      let referencePoint = null;
+      let beginLifespan = null;
+
+      for (const member of members) {
+        const parcel = gmlFirst(member, 'CadastralParcel');
+        if (!parcel) continue;
+
+        const areaEl = gmlFirst(parcel, 'areaValue');
+        if (areaEl) area = Number(areaEl.textContent.trim());
+
+        const labelEl = gmlFirst(parcel, 'label');
+        if (labelEl) label = labelEl.textContent.trim();
+
+        const lifeEl = gmlFirst(parcel, 'beginLifespanVersion');
+        if (lifeEl) beginLifespan = lifeEl.textContent.trim().slice(0, 10);
+
+        const posEl = gmlFirst(gmlFirst(parcel, 'referencePoint') || parcel, 'pos');
+        if (posEl) {
+          const nums = posEl.textContent.trim().split(/\s+/).map(Number);
+          if (nums.length >= 2) referencePoint = { lon: nums[1], lat: nums[0] };
+        }
+
+        const geomEl = gmlFirst(parcel, 'geometry');
+        if (!geomEl) continue;
+
+        // Primary path: MultiSurface → surfaceMember → Surface → patches → PolygonPatch
+        const msEl = gmlFirst(geomEl, 'MultiSurface');
+        if (msEl) {
+          for (const smEl of gmlAll(msEl, 'surfaceMember')) {
+            const surfaceEl = gmlFirst(smEl, 'Surface');
+            if (!surfaceEl) continue;
+            const patchesEl = gmlFirst(surfaceEl, 'patches');
+            if (!patchesEl) continue;
+            for (const ppEl of gmlAll(patchesEl, 'PolygonPatch')) {
+              const polygon = extractPolygonFromPatch(ppEl);
+              if (polygon) polygons.push(polygon);
+            }
+          }
+        }
+
+        // Fallback: direct Polygon
+        if (polygons.length === 0) {
+          const polyEl = gmlFirst(geomEl, 'Polygon');
+          if (polyEl) {
+            const polygon = extractPolygonFromPatch(polyEl);
+            if (polygon) polygons.push(polygon);
+          }
+        }
+      }
+
+      return { ref14, polygons, area, label, referencePoint, beginLifespan };
+    }
+
+    // -------------------------------------------------------------------------
+    // KML generation
+    // -------------------------------------------------------------------------
+    function ringToKmlCoords(ring) {
+      return ring.map(({ lon, lat }) => `${lon},${lat},0`).join(' ');
+    }
+
+    function buildParcelDescription(ref14, area, beginLifespan) {
+      const lines = [];
+      if (area != null) lines.push(`Superficie: ${area.toLocaleString('es-ES')} m²`);
+      if (beginLifespan) lines.push(`Alta: ${beginLifespan}`);
+      lines.push(`Referencia: ${ref14}`);
+      return escapeXml(lines.join('\n'));
+    }
+
+    function buildExtendedData(area, label, beginLifespan) {
+      const entries = [];
+      if (area != null) entries.push(`    <Data name="area"><value>${area}</value></Data>`);
+      if (label)        entries.push(`    <Data name="label"><value>${escapeXml(label)}</value></Data>`);
+      if (beginLifespan) entries.push(`    <Data name="beginLifespan"><value>${escapeXml(beginLifespan)}</value></Data>`);
+      if (entries.length === 0) return '';
+      return `\n    <ExtendedData>\n${entries.join('\n')}\n    </ExtendedData>`;
+    }
+
+    function buildKml(parcels, fillColor, outlineColor) {
+      const placemarks = [];
+
+      for (const { ref14, polygons, area, label, beginLifespan } of parcels) {
+        const description = buildParcelDescription(ref14, area, beginLifespan);
+        const extendedData = buildExtendedData(area, label, beginLifespan);
+
+        for (const { exterior, interiors } of polygons) {
+          const innerBoundaries = interiors.map(ring => `
+        <innerBoundaryIs>
+          <LinearRing>
+            <coordinates>${ringToKmlCoords(ring)}</coordinates>
+          </LinearRing>
+        </innerBoundaryIs>`).join('');
+
+          placemarks.push(`
+    <Placemark>
+      <styleUrl>#parcel</styleUrl>
+      <name>${escapeXml(ref14)}</name>
+      <description>${description}</description>${extendedData}
+      <Polygon>
+        <outerBoundaryIs>
+          <LinearRing>
+            <coordinates>${ringToKmlCoords(exterior)}</coordinates>
+          </LinearRing>
+        </outerBoundaryIs>${innerBoundaries}
+      </Polygon>
+    </Placemark>`);
+        }
+      }
+
+      return `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <Style id="parcel">
+      <LineStyle>
+        <color>${outlineColor}</color>
+        <width>2</width>
+      </LineStyle>
+      <PolyStyle>
+        <color>${fillColor}</color>
+      </PolyStyle>
+    </Style>${placemarks.join('')}
+  </Document>
+</kml>`;
+    }
+
+    // -------------------------------------------------------------------------
+    // Map rendering
+    // -------------------------------------------------------------------------
+    function renderKmlOnMap(kmlString, color) {
+      if (parcelLayer) { map.removeLayer(parcelLayer); parcelLayer = null; }
+
+      const kmlDom = new DOMParser().parseFromString(kmlString, 'text/xml');
+      const geojson = toGeoJSON.kml(kmlDom);
+
+      const hex = (color || '#ff6600').replace('#', '');
+      const r = parseInt(hex.slice(0, 2), 16);
+      const g = parseInt(hex.slice(2, 4), 16);
+      const b = parseInt(hex.slice(4, 6), 16);
+      const fillColor = `rgb(${r},${g},${b})`;
+
+      parcelLayer = L.geoJSON(geojson, {
+        style: { color: fillColor, weight: 2, opacity: 1, fillColor, fillOpacity: 0.35 },
+        onEachFeature(feature, layer) {
+          const p = feature.properties || {};
+          const lines = [];
+          if (p.name) lines.push(`<strong>${p.name}</strong>`);
+          if (p.description) lines.push(p.description);
+          if (lines.length) layer.bindPopup(lines.join('<br>'));
+        }
+      }).addTo(map);
+
+      if (parcelLayer.getBounds().isValid()) {
+        map.fitBounds(parcelLayer.getBounds(), { padding: [30, 30] });
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Download
+    // -------------------------------------------------------------------------
+    function triggerDownload(kmlString, filename) {
+      const blob = new Blob([kmlString], { type: 'application/vnd.google-earth.kml+xml' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // -------------------------------------------------------------------------
+    // Main fetch loop
+    // -------------------------------------------------------------------------
+    function parseRefs() {
+      const lines = textarea.value.split('\n').map(l => l.trim()).filter(Boolean);
+      return [...new Set(lines.map(refcat14).filter(r => r.length === 14))];
+    }
+
+    async function run(mode) {
+      const refs = parseRefs();
+      if (refs.length === 0) {
+        setStatus('Las referencias deben tener al menos 14 caracteres.', 'err');
+        return;
+      }
+
+      const color = document.getElementById('color').value;
+      const fillColor    = hexToKmlColor(color, '7f');
+      const outlineColor = hexToKmlColor(color, 'ff');
+
+      btnMap.disabled = true;
+      btnDownload.disabled = true;
+      setStatus(`Cargando ${refs.length} parcela${refs.length !== 1 ? 's' : ''}...`);
+      progressWrap.style.display = 'block';
+      setProgress(0, refs.length);
+
+      const results = [];
+      let done = 0;
+
+      for (let i = 0; i < refs.length; i++) {
+        const ref14 = refs[i];
+        try {
+          const xml = await fetchParcelGml(ref14);
+          const parcel = parseGml(xml, ref14);
+          if (parcel.polygons.length > 0) results.push(parcel);
+        } catch (err) {
+          console.warn(`Error fetching ${ref14}:`, err.message);
+        }
+        done++;
+        setProgress(done, refs.length);
+        if (i < refs.length - 1) await sleep(300);
+      }
+
+      progressWrap.style.display = 'none';
+
+      if (results.length === 0) {
+        setStatus('No se encontraron parcelas válidas.', 'err');
+      } else {
+        const kml = buildKml(results, fillColor, outlineColor);
+        if (mode === 'map') {
+          setStatus(`¡Listo! ${results.length} parcela${results.length !== 1 ? 's' : ''} cargadas en el mapa.`, 'ok');
+          renderKmlOnMap(kml, color);
+        } else {
+          setStatus('¡Listo! Descargando archivo KML...', 'ok');
+          triggerDownload(kml, 'parcelas.kml');
+        }
+      }
+
+      btnMap.disabled = false;
+      btnDownload.disabled = false;
+    }
+
+    btnMap.addEventListener('click', () => run('map'));
+    btnDownload.addEventListener('click', () => run('download'));
+  </script>
+</body>
+</html>
