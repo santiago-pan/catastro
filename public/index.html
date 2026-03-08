@@ -4,6 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Catastro KML Downloader</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/@mapbox/togeojson@0.16.0/togeojson.js"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -158,9 +161,31 @@
     }
 
     @keyframes spin { to { transform: rotate(360deg); } }
+
+    .page {
+      width: 100%;
+      max-width: 1100px;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    #map-container {
+      display: none;
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+      overflow: hidden;
+    }
+
+    #map {
+      height: 480px;
+      width: 100%;
+    }
   </style>
 </head>
 <body>
+  <div class="page">
   <div class="card">
     <h1>Catastro KML Downloader</h1>
     <p class="subtitle">Introduce las referencias catastrales (una por línea) y descarga el KML con todas las parcelas.</p>
@@ -185,12 +210,73 @@
     <div id="progress-list"></div>
   </div>
 
+  <div id="map-container">
+    <div id="map"></div>
+  </div>
+  </div>
+
   <script>
     const textarea = document.getElementById('refs');
     const btn = document.getElementById('btn');
     const statusEl = document.getElementById('status');
     const progressList = document.getElementById('progress-list');
     const divider = document.getElementById('divider');
+    const mapContainer = document.getElementById('map-container');
+
+    let map = null;
+    let parcelLayer = null;
+
+    function initMap() {
+      if (map) return;
+      map = L.map('map').setView([40.4168, -3.7038], 6);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+      }).addTo(map);
+    }
+
+    function renderKmlOnMap(kmlString, color) {
+      mapContainer.style.display = '';
+      initMap();
+      // Invalidate size in case the container was hidden when map was init'd
+      setTimeout(() => map.invalidateSize(), 50);
+
+      if (parcelLayer) {
+        map.removeLayer(parcelLayer);
+        parcelLayer = null;
+      }
+
+      const parser = new DOMParser();
+      const kmlDom = parser.parseFromString(kmlString, 'text/xml');
+      const geojson = toGeoJSON.kml(kmlDom);
+
+      // Parse hex color to use for styling
+      const hex = (color || '#ff6600').replace('#', '');
+      const r = parseInt(hex.slice(0, 2), 16);
+      const g = parseInt(hex.slice(2, 4), 16);
+      const b = parseInt(hex.slice(4, 6), 16);
+      const fillColor = `rgb(${r},${g},${b})`;
+
+      parcelLayer = L.geoJSON(geojson, {
+        style: {
+          color: fillColor,
+          weight: 2,
+          opacity: 1,
+          fillColor: fillColor,
+          fillOpacity: 0.35
+        },
+        onEachFeature(feature, layer) {
+          const p = feature.properties || {};
+          const lines = [];
+          if (p.name) lines.push(`<strong>${p.name}</strong>`);
+          if (p.description) lines.push(p.description);
+          if (lines.length) layer.bindPopup(lines.join('<br>'));
+        }
+      }).addTo(map);
+
+      if (parcelLayer.getBounds().isValid()) {
+        map.fitBounds(parcelLayer.getBounds(), { padding: [30, 30] });
+      }
+    }
 
     function refcat14(raw) {
       return raw.replace(/\s+/g, '').toUpperCase().slice(0, 14);
@@ -257,6 +343,7 @@
       progressList.innerHTML = '';
       divider.style.display = '';
       setStatus('Iniciando...', '');
+      if (parcelLayer && map) { map.removeLayer(parcelLayer); parcelLayer = null; }
 
       const color = document.getElementById('color').value;
       const url = `/api/parcels/stream?refs=${encodeURIComponent(refs.join(','))}&color=${encodeURIComponent(color)}`;
@@ -281,6 +368,7 @@
           source.close();
           setStatus('¡Listo! Descargando archivo KML...', 'ok');
           triggerDownload(data.kml, data.filename || 'parcelas.kml');
+          renderKmlOnMap(data.kml, color);
           btn.disabled = false;
         }
 
