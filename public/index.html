@@ -16,30 +16,44 @@
       color: #222;
       min-height: 100vh;
       display: flex;
-      align-items: flex-start;
-      justify-content: center;
-      padding: 2rem 1rem;
+      flex-direction: column;
+      align-items: center;
+      padding: 1.5rem 1rem;
+      gap: 1.25rem;
+    }
+
+    #map-container {
+      width: 100%;
+      max-width: 1100px;
+      border-radius: 10px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+      overflow: hidden;
+    }
+
+    #map {
+      height: 500px;
+      width: 100%;
     }
 
     .card {
       background: #fff;
       border-radius: 10px;
       box-shadow: 0 2px 12px rgba(0,0,0,0.1);
-      padding: 2rem;
+      padding: 1.5rem 2rem;
       width: 100%;
-      max-width: 680px;
+      max-width: 1100px;
     }
 
     h1 {
       font-size: 1.4rem;
       font-weight: 700;
-      margin-bottom: 0.25rem;
+      margin-bottom: 0.2rem;
     }
 
     .subtitle {
       color: #666;
       font-size: 0.9rem;
-      margin-bottom: 1.5rem;
+      margin-bottom: 1.25rem;
     }
 
     label {
@@ -51,7 +65,7 @@
 
     textarea {
       width: 100%;
-      height: 180px;
+      height: 140px;
       font-family: monospace;
       font-size: 0.82rem;
       border: 1.5px solid #ccc;
@@ -73,122 +87,102 @@
     .actions {
       display: flex;
       align-items: center;
-      gap: 1rem;
+      gap: 0.75rem;
       margin-top: 0.75rem;
+      flex-wrap: wrap;
     }
 
     button {
-      padding: 0.55rem 1.4rem;
+      padding: 0.55rem 1.3rem;
       font-size: 0.95rem;
       font-weight: 600;
-      background: #3a7bd5;
-      color: #fff;
       border: none;
       border-radius: 6px;
       cursor: pointer;
       transition: background 0.15s, opacity 0.15s;
     }
 
-    button:hover:not(:disabled) { background: #2f65b5; }
+    #btn-map {
+      background: #3a7bd5;
+      color: #fff;
+    }
+    #btn-map:hover:not(:disabled) { background: #2f65b5; }
+
+    #btn-download {
+      background: #fff;
+      color: #3a7bd5;
+      border: 1.5px solid #3a7bd5;
+    }
+    #btn-download:hover:not(:disabled) { background: #f0f5ff; }
+
     button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .color-label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      cursor: pointer;
+      margin-left: auto;
+    }
+
+    #color {
+      width: 2rem;
+      height: 2rem;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      border-radius: 4px;
+    }
 
     #status {
       font-size: 0.88rem;
       color: #555;
+      width: 100%;
       min-height: 1.2rem;
+      margin-top: 0.15rem;
     }
 
     #status.ok  { color: #2a8a3e; font-weight: 600; }
     #status.err { color: #c0392b; font-weight: 600; }
 
-    .divider {
-      border: none;
-      border-top: 1px solid #eee;
-      margin: 1.25rem 0;
-    }
-
-    #progress-list {
-      display: flex;
-      flex-direction: column;
-      gap: 0.3rem;
-      font-family: monospace;
-      font-size: 0.82rem;
-    }
-
-    .row {
-      display: flex;
-      align-items: center;
-      gap: 0.6rem;
-      padding: 0.25rem 0.4rem;
-      border-radius: 4px;
-      background: #f8f8f8;
-    }
-
-    .row .icon {
-      width: 1.1rem;
-      text-align: center;
-      flex-shrink: 0;
-    }
-
-    .row .ref {
-      flex: 1;
-      letter-spacing: 0.03em;
-    }
-
-    .row .msg {
-      color: #888;
-      font-size: 0.78rem;
-    }
-
-    /* States */
-    .row.fetching { background: #eef4ff; }
-    .row.done     { background: #edfaf1; }
-    .row.error    { background: #fff0f0; }
-
-    .row.done  .icon::before { content: '✓'; color: #2a8a3e; font-weight: 700; }
-    .row.error .icon::before { content: '✗'; color: #c0392b; font-weight: 700; }
-
-    /* Spinner */
-    .spinner {
-      display: inline-block;
-      width: 1rem;
-      height: 1rem;
-      border: 2px solid #3a7bd5;
-      border-top-color: transparent;
-      border-radius: 50%;
-      animation: spin 0.7s linear infinite;
-      vertical-align: middle;
-    }
-
-    @keyframes spin { to { transform: rotate(360deg); } }
-
-    .page {
-      width: 100%;
-      max-width: 1100px;
-      display: flex;
-      flex-direction: column;
-      gap: 1.5rem;
-    }
-
-    #map-container {
+    .progress-wrap {
       display: none;
-      background: #fff;
-      border-radius: 10px;
-      box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+      margin-top: 0.75rem;
+    }
+
+    .progress-bar-track {
+      width: 100%;
+      height: 6px;
+      background: #e5e7eb;
+      border-radius: 99px;
       overflow: hidden;
     }
 
-    #map {
-      height: 480px;
-      width: 100%;
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: #3a7bd5;
+      border-radius: 99px;
+      transition: width 0.2s ease;
+    }
+
+    .progress-label {
+      font-size: 0.8rem;
+      color: #666;
+      margin-top: 0.3rem;
     }
   </style>
 </head>
 <body>
-  <div class="page">
+  <div id="map-container">
+    <div id="map"></div>
+  </div>
+
   <div class="card">
     <h1>Catastro KML Downloader</h1>
-    <p class="subtitle">Introduce las referencias catastrales (una por línea) y descarga el KML con todas las parcelas.</p>
+    <p class="subtitle">Introduce las referencias catastrales (una por línea) para visualizarlas en el mapa o descargar el KML.</p>
 
     <label for="refs">Referencias catastrales</label>
     <textarea
@@ -198,85 +192,39 @@
     ></textarea>
 
     <div class="actions">
-      <button id="btn">Descargar KML</button>
-      <label for="color" style="font-size:0.85rem;font-weight:600;display:flex;align-items:center;gap:0.35rem;cursor:pointer;">
-        <input type="color" id="color" value="#ff6600" style="width:2rem;height:2rem;border:none;padding:0;cursor:pointer;border-radius:4px;">
+      <button id="btn-map">Ver en mapa</button>
+      <button id="btn-download">Descargar KML</button>
+      <label for="color" class="color-label">
+        <input type="color" id="color" value="#ff6600">
         Color
       </label>
-      <span id="status"></span>
     </div>
+    <span id="status"></span>
 
-    <hr class="divider" id="divider" style="display:none">
-    <div id="progress-list"></div>
-  </div>
-
-  <div id="map-container">
-    <div id="map"></div>
-  </div>
+    <div class="progress-wrap" id="progress-wrap">
+      <div class="progress-bar-track">
+        <div class="progress-bar-fill" id="progress-fill"></div>
+      </div>
+      <div class="progress-label" id="progress-label"></div>
+    </div>
   </div>
 
   <script>
-    const textarea = document.getElementById('refs');
-    const btn = document.getElementById('btn');
-    const statusEl = document.getElementById('status');
-    const progressList = document.getElementById('progress-list');
-    const divider = document.getElementById('divider');
-    const mapContainer = document.getElementById('map-container');
+    const textarea    = document.getElementById('refs');
+    const btnMap      = document.getElementById('btn-map');
+    const btnDownload = document.getElementById('btn-download');
+    const statusEl    = document.getElementById('status');
+    const progressWrap  = document.getElementById('progress-wrap');
+    const progressFill  = document.getElementById('progress-fill');
+    const progressLabel = document.getElementById('progress-label');
 
-    let map = null;
     let parcelLayer = null;
 
-    function initMap() {
-      if (map) return;
-      map = L.map('map').setView([40.4168, -3.7038], 6);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-      }).addTo(map);
-    }
-
-    function renderKmlOnMap(kmlString, color) {
-      mapContainer.style.display = 'block';
-      initMap();
-      // Invalidate size in case the container was hidden when map was init'd
-      setTimeout(() => map.invalidateSize(), 50);
-
-      if (parcelLayer) {
-        map.removeLayer(parcelLayer);
-        parcelLayer = null;
-      }
-
-      const parser = new DOMParser();
-      const kmlDom = parser.parseFromString(kmlString, 'text/xml');
-      const geojson = toGeoJSON.kml(kmlDom);
-
-      // Parse hex color to use for styling
-      const hex = (color || '#ff6600').replace('#', '');
-      const r = parseInt(hex.slice(0, 2), 16);
-      const g = parseInt(hex.slice(2, 4), 16);
-      const b = parseInt(hex.slice(4, 6), 16);
-      const fillColor = `rgb(${r},${g},${b})`;
-
-      parcelLayer = L.geoJSON(geojson, {
-        style: {
-          color: fillColor,
-          weight: 2,
-          opacity: 1,
-          fillColor: fillColor,
-          fillOpacity: 0.35
-        },
-        onEachFeature(feature, layer) {
-          const p = feature.properties || {};
-          const lines = [];
-          if (p.name) lines.push(`<strong>${p.name}</strong>`);
-          if (p.description) lines.push(p.description);
-          if (lines.length) layer.bindPopup(lines.join('<br>'));
-        }
-      }).addTo(map);
-
-      if (parcelLayer.getBounds().isValid()) {
-        map.fitBounds(parcelLayer.getBounds(), { padding: [30, 30] });
-      }
-    }
+    // Init map immediately
+    const map = L.map('map').setView([40.4168, -3.7038], 6);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
 
     function refcat14(raw) {
       return raw.replace(/\s+/g, '').toUpperCase().slice(0, 14);
@@ -287,30 +235,10 @@
       statusEl.className = type;
     }
 
-    function upsertRow(ref, state, msg = '') {
-      const id = `row-${ref}`;
-      let row = document.getElementById(id);
-
-      if (!row) {
-        row = document.createElement('div');
-        row.id = id;
-        row.className = 'row';
-        row.innerHTML = `<span class="icon"></span><span class="ref">${ref}</span><span class="msg"></span>`;
-        progressList.appendChild(row);
-      }
-
-      row.className = `row ${state}`;
-
-      const iconEl = row.querySelector('.icon');
-      const msgEl = row.querySelector('.msg');
-
-      if (state === 'fetching') {
-        iconEl.innerHTML = '<span class="spinner"></span>';
-      } else {
-        iconEl.innerHTML = '';
-      }
-
-      msgEl.textContent = msg;
+    function setProgress(done, total) {
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      progressFill.style.width = pct + '%';
+      progressLabel.textContent = `${done} / ${total} parcelas (${pct}%)`;
     }
 
     function triggerDownload(kmlString, filename) {
@@ -325,66 +253,108 @@
       URL.revokeObjectURL(url);
     }
 
-    btn.addEventListener('click', () => {
-      const lines = textarea.value.split('\n').map(l => l.trim()).filter(Boolean);
-      if (lines.length === 0) {
-        setStatus('Introduce al menos una referencia catastral.', 'err');
-        return;
-      }
+    function renderKmlOnMap(kmlString, color) {
+      if (parcelLayer) { map.removeLayer(parcelLayer); parcelLayer = null; }
 
-      const refs = [...new Set(lines.map(refcat14).filter(r => r.length === 14))];
+      const parser = new DOMParser();
+      const kmlDom = parser.parseFromString(kmlString, 'text/xml');
+      const geojson = toGeoJSON.kml(kmlDom);
+
+      const hex = (color || '#ff6600').replace('#', '');
+      const r = parseInt(hex.slice(0, 2), 16);
+      const g = parseInt(hex.slice(2, 4), 16);
+      const b = parseInt(hex.slice(4, 6), 16);
+      const fillColor = `rgb(${r},${g},${b})`;
+
+      parcelLayer = L.geoJSON(geojson, {
+        style: { color: fillColor, weight: 2, opacity: 1, fillColor, fillOpacity: 0.35 },
+        onEachFeature(feature, layer) {
+          const p = feature.properties || {};
+          const lines = [];
+          if (p.name) lines.push(`<strong>${p.name}</strong>`);
+          if (p.description) lines.push(p.description);
+          if (lines.length) layer.bindPopup(lines.join('<br>'));
+        }
+      }).addTo(map);
+
+      if (parcelLayer.getBounds().isValid()) {
+        map.fitBounds(parcelLayer.getBounds(), { padding: [30, 30] });
+      }
+    }
+
+    function parseRefs() {
+      const lines = textarea.value.split('\n').map(l => l.trim()).filter(Boolean);
+      return [...new Set(lines.map(refcat14).filter(r => r.length === 14))];
+    }
+
+    function startStream(mode) {
+      const refs = parseRefs();
       if (refs.length === 0) {
         setStatus('Las referencias deben tener al menos 14 caracteres.', 'err');
         return;
       }
 
-      // Reset UI
-      btn.disabled = true;
-      progressList.innerHTML = '';
-      divider.style.display = '';
+      btnMap.disabled = true;
+      btnDownload.disabled = true;
       setStatus('Iniciando...', '');
-      if (parcelLayer && map) { map.removeLayer(parcelLayer); parcelLayer = null; }
+      progressWrap.style.display = 'block';
+      setProgress(0, refs.length);
 
       const color = document.getElementById('color').value;
       const url = `/api/parcels/stream?refs=${encodeURIComponent(refs.join(','))}&color=${encodeURIComponent(color)}`;
       const source = new EventSource(url);
 
+      let total = refs.length;
+      let done = 0;
+
       source.onmessage = (event) => {
         const data = JSON.parse(event.data);
 
         if (data.type === 'start') {
-          setStatus(`Descargando ${data.total} parcela${data.total !== 1 ? 's' : ''}...`);
+          total = data.total;
+          setStatus(`Cargando ${total} parcela${total !== 1 ? 's' : ''}...`);
+          setProgress(0, total);
         }
 
-        if (data.type === 'progress') {
-          let msg = '';
-          if (data.status === 'fetching') msg = 'consultando...';
-          else if (data.status === 'done') msg = data.area != null ? `${data.area.toLocaleString('es-ES')} m²` : 'descargada';
-          else if (data.status === 'error') msg = data.message || 'Error';
-          upsertRow(data.ref, data.status, msg);
+        if (data.type === 'progress' && (data.status === 'done' || data.status === 'error')) {
+          done++;
+          setProgress(done, total);
         }
 
         if (data.type === 'complete') {
           source.close();
-          setStatus('¡Listo! Descargando archivo KML...', 'ok');
-          triggerDownload(data.kml, data.filename || 'parcelas.kml');
-          renderKmlOnMap(data.kml, color);
-          btn.disabled = false;
+          progressWrap.style.display = 'none';
+          if (mode === 'map') {
+            setStatus('¡Listo! Parcelas cargadas en el mapa.', 'ok');
+            renderKmlOnMap(data.kml, color);
+          } else {
+            setStatus('¡Listo! Descargando archivo KML...', 'ok');
+            triggerDownload(data.kml, data.filename || 'parcelas.kml');
+          }
+          btnMap.disabled = false;
+          btnDownload.disabled = false;
         }
 
         if (data.type === 'error') {
           source.close();
+          progressWrap.style.display = 'none';
           setStatus(data.message, 'err');
-          btn.disabled = false;
+          btnMap.disabled = false;
+          btnDownload.disabled = false;
         }
       };
 
       source.onerror = () => {
         source.close();
+        progressWrap.style.display = 'none';
         setStatus('Error de conexión con el servidor.', 'err');
-        btn.disabled = false;
+        btnMap.disabled = false;
+        btnDownload.disabled = false;
       };
-    });
+    }
+
+    btnMap.addEventListener('click', () => startStream('map'));
+    btnDownload.addEventListener('click', () => startStream('download'));
   </script>
 </body>
 </html>
