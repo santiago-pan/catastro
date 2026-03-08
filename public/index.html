@@ -235,7 +235,7 @@
     }
 
     function renderKmlOnMap(kmlString, color) {
-      mapContainer.style.display = '';
+      mapContainer.style.display = 'block';
       initMap();
       // Invalidate size in case the container was hidden when map was init'd
       setTimeout(() => map.invalidateSize(), 50);
