@@ -339,9 +339,43 @@
     const colorPreview  = document.getElementById('color-preview');
     const mapHint       = document.getElementById('map-hint');
 
+    // -------------------------------------------------------------------------
+    // URL state — read on load, write on change
+    // -------------------------------------------------------------------------
+    function updateUrl() {
+      const refs = parseRefs();
+      const params = new URLSearchParams();
+      if (refs.length > 0) params.set('refs', refs.join(','));
+      if (colorInput.value !== '#ff6600') params.set('color', colorInput.value);
+      const qs = params.toString();
+      history.replaceState(null, '', qs ? '?' + qs : location.pathname);
+    }
+
+    function loadFromUrl() {
+      const params = new URLSearchParams(location.search);
+      const refs = params.get('refs');
+      const color = params.get('color');
+      if (color && /^#[0-9a-fA-F]{6}$/.test(color)) {
+        colorInput.value = color;
+        colorPreview.style.background = color;
+      }
+      if (refs) {
+        textarea.value = refs.split(',').join('\n');
+        return true;
+      }
+      return false;
+    }
+
     // Sync color swatch preview
     colorInput.addEventListener('input', () => {
       colorPreview.style.background = colorInput.value;
+      updateUrl();
+    });
+
+    let urlDebounce;
+    textarea.addEventListener('input', () => {
+      clearTimeout(urlDebounce);
+      urlDebounce = setTimeout(updateUrl, 400);
     });
 
     // -------------------------------------------------------------------------
@@ -681,6 +715,9 @@
 
     btnMap.addEventListener('click', () => run('map'));
     btnDownload.addEventListener('click', () => run('download'));
+
+    // Auto-load from URL on page open
+    if (loadFromUrl()) run('map');
   </script>
 </body>
 </html>
