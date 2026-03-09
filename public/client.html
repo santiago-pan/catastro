@@ -350,9 +350,24 @@
     let parcelLayer = null;
 
     const map = L.map('map').setView([40.4168, -3.7038], 6);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-    }).addTo(map);
+
+    const baseLayers = {
+      'Callejero': L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        maxZoom: 19
+      }),
+      'Topografía': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles © <a href="https://www.esri.com">Esri</a>',
+        maxZoom: 19
+      }),
+      'Satélite': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles © <a href="https://www.esri.com">Esri</a>',
+        maxZoom: 19
+      })
+    };
+
+    baseLayers['Callejero'].addTo(map);
+    L.control.layers(baseLayers, null, { position: 'topright' }).addTo(map);
 
     // -------------------------------------------------------------------------
     // Utilities
