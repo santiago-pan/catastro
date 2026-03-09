@@ -8,150 +8,314 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/@mapbox/togeojson@0.16.0/togeojson.js"></script>
   <style>
+    :root {
+      --blue: #3a7bd5;
+      --blue-dark: #2f65b5;
+      --blue-light: #f0f5ff;
+      --header-bg: #1a2332;
+      --header-h: 3.25rem;
+      --sidebar-w: 320px;
+      --radius: 6px;
+      --shadow: 0 1px 4px rgba(0,0,0,0.12);
+    }
+
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body { height: 100%; overflow: hidden; }
 
     body {
       font-family: system-ui, -apple-system, sans-serif;
-      background: #f5f5f5;
       color: #222;
-      min-height: 100vh;
+      background: #eef0f3;
       display: flex;
       flex-direction: column;
-      align-items: center;
-      padding: 1.5rem 1rem;
-      gap: 1.25rem;
     }
 
-    #map-container {
-      width: 100%;
-      max-width: 1100px;
-      border-radius: 10px;
-      box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+    /* ── Header ── */
+    header {
+      height: var(--header-h);
+      background: var(--header-bg);
+      display: flex;
+      align-items: center;
+      padding: 0 1.25rem;
+      gap: 0.75rem;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+      z-index: 10;
+    }
+
+    header svg { flex-shrink: 0; }
+
+    header h1 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: 0.01em;
+    }
+
+    header p {
+      font-size: 0.78rem;
+      color: rgba(255,255,255,0.5);
+      margin-left: 0.25rem;
+    }
+
+    /* ── Layout ── */
+    .layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: var(--sidebar-w) 1fr;
+      grid-template-rows: 1fr;
       overflow: hidden;
     }
 
-    #map { height: 500px; width: 100%; }
-
-    .card {
+    /* ── Sidebar ── */
+    .sidebar {
       background: #fff;
-      border-radius: 10px;
-      box-shadow: 0 2px 12px rgba(0,0,0,0.1);
-      padding: 1.5rem 2rem;
-      width: 100%;
-      max-width: 1100px;
+      border-right: 1px solid #e2e5ea;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 1.25rem 1.1rem;
+      gap: 1rem;
     }
 
-    h1 { font-size: 1.4rem; font-weight: 700; margin-bottom: 0.2rem; }
+    .sidebar-section { display: flex; flex-direction: column; gap: 0.35rem; }
 
-    .subtitle { color: #666; font-size: 0.9rem; margin-bottom: 1.25rem; }
-
-    label { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 0.4rem; }
+    .field-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #555;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
 
     textarea {
       width: 100%;
-      height: 140px;
+      height: 160px;
       font-family: monospace;
-      font-size: 0.82rem;
-      border: 1.5px solid #ccc;
-      border-radius: 6px;
-      padding: 0.6rem 0.75rem;
+      font-size: 0.8rem;
+      border: 1.5px solid #d1d5db;
+      border-radius: var(--radius);
+      padding: 0.55rem 0.7rem;
       resize: vertical;
-      line-height: 1.5;
+      line-height: 1.55;
       color: #222;
       background: #fafafa;
-      transition: border-color 0.15s;
+      transition: border-color 0.15s, background 0.15s;
     }
-    textarea:focus { outline: none; border-color: #3a7bd5; background: #fff; }
+    textarea:focus { outline: none; border-color: var(--blue); background: #fff; }
+    textarea::placeholder { color: #aaa; }
 
-    .actions {
+    /* Color picker row */
+    .color-row {
       display: flex;
       align-items: center;
-      gap: 0.75rem;
-      margin-top: 0.75rem;
-      flex-wrap: wrap;
+      justify-content: space-between;
+      background: #f7f8fa;
+      border: 1.5px solid #e2e5ea;
+      border-radius: var(--radius);
+      padding: 0.5rem 0.7rem;
+      cursor: pointer;
+    }
+    .color-row span { font-size: 0.85rem; color: #444; }
+    .color-swatch-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    #color-preview {
+      width: 1.6rem;
+      height: 1.6rem;
+      border-radius: 4px;
+      border: 2px solid rgba(0,0,0,0.12);
+      background: #ff6600;
+      pointer-events: none;
+    }
+    #color {
+      width: 0;
+      height: 0;
+      opacity: 0;
+      position: absolute;
     }
 
+    /* Buttons */
+    .btn-group { display: flex; flex-direction: column; gap: 0.5rem; }
+
     button {
-      padding: 0.55rem 1.3rem;
-      font-size: 0.95rem;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.6rem 1rem;
+      font-size: 0.9rem;
       font-weight: 600;
       border: none;
-      border-radius: 6px;
+      border-radius: var(--radius);
       cursor: pointer;
       transition: background 0.15s, opacity 0.15s;
     }
+    #btn-map { background: var(--blue); color: #fff; }
+    #btn-map:hover:not(:disabled) { background: var(--blue-dark); }
+    #btn-download { background: #fff; color: var(--blue); border: 1.5px solid #d1d5db; }
+    #btn-download:hover:not(:disabled) { background: var(--blue-light); border-color: var(--blue); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
 
-    #btn-map { background: #3a7bd5; color: #fff; }
-    #btn-map:hover:not(:disabled) { background: #2f65b5; }
-
-    #btn-download { background: #fff; color: #3a7bd5; border: 1.5px solid #3a7bd5; }
-    #btn-download:hover:not(:disabled) { background: #f0f5ff; }
-
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-
-    .color-label {
-      font-size: 0.85rem;
-      font-weight: 600;
-      display: flex;
-      align-items: center;
-      gap: 0.35rem;
-      cursor: pointer;
-      margin-left: auto;
-    }
-    #color { width: 2rem; height: 2rem; border: none; padding: 0; cursor: pointer; border-radius: 4px; }
-
-    #status { font-size: 0.88rem; color: #555; width: 100%; min-height: 1.2rem; margin-top: 0.15rem; }
-    #status.ok  { color: #2a8a3e; font-weight: 600; }
-    #status.err { color: #c0392b; font-weight: 600; }
-
-    .progress-wrap { display: none; margin-top: 0.75rem; }
-
+    /* Progress */
+    .progress-wrap { display: none; flex-direction: column; gap: 0.3rem; }
     .progress-bar-track {
-      width: 100%; height: 6px;
+      width: 100%; height: 5px;
       background: #e5e7eb;
       border-radius: 99px;
       overflow: hidden;
     }
     .progress-bar-fill {
       height: 100%; width: 0%;
-      background: #3a7bd5;
+      background: var(--blue);
       border-radius: 99px;
       transition: width 0.2s ease;
     }
-    .progress-label { font-size: 0.8rem; color: #666; margin-top: 0.3rem; }
+    .progress-label { font-size: 0.75rem; color: #888; }
+
+    /* Status */
+    #status {
+      font-size: 0.82rem;
+      color: #666;
+      min-height: 1.1rem;
+      line-height: 1.4;
+    }
+    #status.ok  { color: #1e7e34; font-weight: 600; }
+    #status.err { color: #c0392b; font-weight: 600; }
+
+    /* Footer note */
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 0.75rem;
+      border-top: 1px solid #f0f0f0;
+      font-size: 0.72rem;
+      color: #bbb;
+      line-height: 1.5;
+    }
+
+    /* ── Map ── */
+    #map-container {
+      position: relative;
+      overflow: hidden;
+    }
+
+    #map { height: 100%; width: 100%; }
+
+    /* Empty state overlay */
+    #map-hint {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.6rem;
+      pointer-events: none;
+      z-index: 500;
+    }
+    .map-hint-box {
+      background: rgba(255,255,255,0.92);
+      backdrop-filter: blur(4px);
+      border: 1px solid #e2e5ea;
+      border-radius: 10px;
+      padding: 1rem 1.5rem;
+      text-align: center;
+      box-shadow: var(--shadow);
+    }
+    .map-hint-box p { font-size: 0.88rem; color: #555; margin-top: 0.3rem; }
+    .map-hint-box strong { font-size: 1rem; color: #222; }
+
+    /* ── Mobile ── */
+    @media (max-width: 767px) {
+      html, body { overflow: auto; }
+
+      .layout {
+        grid-template-columns: 1fr;
+        grid-template-rows: 55vw auto;
+        overflow: visible;
+      }
+
+      #map-container { min-height: 260px; }
+
+      .sidebar { border-right: none; border-top: 1px solid #e2e5ea; overflow: visible; }
+
+      textarea { height: 120px; }
+    }
   </style>
 </head>
 <body>
-  <div id="map-container">
-    <div id="map"></div>
-  </div>
-
-  <div class="card">
+  <header>
+    <!-- Map pin icon -->
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" fill="#3a7bd5"/>
+      <circle cx="12" cy="9" r="2.5" fill="white"/>
+    </svg>
     <h1>Visor Catastral</h1>
-    <p class="subtitle">Introduce las referencias catastrales (una por línea) para visualizarlas en el mapa o exportarlas como KML.</p>
+    <p>España · Catastro INSPIRE</p>
+  </header>
 
-    <label for="refs">Referencias catastrales</label>
-    <textarea
-      id="refs"
-      placeholder="Pega aquí las referencias catastrales, una por línea.&#10;Se aceptan referencias de 14 o 20 caracteres.&#10;Ejemplo: 1234567AB1234A0001XY"
-      spellcheck="false"
-    ></textarea>
+  <div class="layout">
+    <aside class="sidebar">
 
-    <div class="actions">
-      <button id="btn-map">Ver en mapa</button>
-      <button id="btn-download">Descargar KML</button>
-      <label for="color" class="color-label">
-        <input type="color" id="color" value="#ff6600">
-        Color
-      </label>
-    </div>
-    <span id="status"></span>
-
-    <div class="progress-wrap" id="progress-wrap">
-      <div class="progress-bar-track">
-        <div class="progress-bar-fill" id="progress-fill"></div>
+      <div class="sidebar-section">
+        <span class="field-label">Referencias catastrales</span>
+        <textarea
+          id="refs"
+          placeholder="Una referencia por línea&#10;14 ó 20 caracteres&#10;&#10;Ej: 1234567AB1234A0001XY"
+          spellcheck="false"
+        ></textarea>
       </div>
-      <div class="progress-label" id="progress-label"></div>
+
+      <div class="sidebar-section">
+        <span class="field-label">Color de las parcelas</span>
+        <label class="color-row" for="color">
+          <span>Seleccionar color</span>
+          <div class="color-swatch-wrap">
+            <div id="color-preview"></div>
+            <input type="color" id="color" value="#ff6600">
+          </div>
+        </label>
+      </div>
+
+      <div class="btn-group">
+        <button id="btn-map">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z" fill="currentColor"/></svg>
+          Ver en mapa
+        </button>
+        <button id="btn-download">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 4v-2h14v2H5z" fill="currentColor"/></svg>
+          Descargar KML
+        </button>
+      </div>
+
+      <div class="progress-wrap" id="progress-wrap">
+        <div class="progress-bar-track">
+          <div class="progress-bar-fill" id="progress-fill"></div>
+        </div>
+        <div class="progress-label" id="progress-label"></div>
+      </div>
+
+      <span id="status"></span>
+
+      <div class="sidebar-footer">
+        Datos procedentes del Catastro de España (INSPIRE WFS).<br>
+        Uso libre para fines no comerciales.
+      </div>
+
+    </aside>
+
+    <div id="map-container">
+      <div id="map"></div>
+      <div id="map-hint">
+        <div class="map-hint-box">
+          <strong>Introduce referencias catastrales</strong>
+          <p>y pulsa <em>Ver en mapa</em> para visualizar las parcelas.</p>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -171,6 +335,14 @@
     const progressWrap  = document.getElementById('progress-wrap');
     const progressFill  = document.getElementById('progress-fill');
     const progressLabel = document.getElementById('progress-label');
+    const colorInput    = document.getElementById('color');
+    const colorPreview  = document.getElementById('color-preview');
+    const mapHint       = document.getElementById('map-hint');
+
+    // Sync color swatch preview
+    colorInput.addEventListener('input', () => {
+      colorPreview.style.background = colorInput.value;
+    });
 
     // -------------------------------------------------------------------------
     // Map (initialized immediately)
@@ -230,10 +402,8 @@
     }
 
     // -------------------------------------------------------------------------
-    // GML parsing (browser DOMParser — replaces xml2js)
+    // GML parsing (browser DOMParser)
     // -------------------------------------------------------------------------
-
-    // Get first descendant element matching a local name (namespace-agnostic)
     function gmlFirst(parent, localName) {
       const all = parent.getElementsByTagName('*');
       for (const el of all) {
@@ -242,7 +412,6 @@
       return null;
     }
 
-    // Get all descendant elements matching a local name
     function gmlAll(parent, localName) {
       const result = [];
       const all = parent.getElementsByTagName('*');
@@ -252,20 +421,10 @@
       return result;
     }
 
-    // Get direct children matching a local name
-    function gmlChildren(parent, localName) {
-      const result = [];
-      for (const child of parent.children) {
-        if (child.localName === localName) result.push(child);
-      }
-      return result;
-    }
-
     function parsePosListToRing(posListText) {
       const nums = posListText.trim().split(/\s+/).map(Number);
       const ring = [];
       for (let i = 0; i + 1 < nums.length; i += 2) {
-        // GML EPSG:4326 order is lat/lon — swap to lon/lat for KML
         ring.push({ lon: nums[i + 1], lat: nums[i] });
       }
       return ring;
@@ -274,34 +433,26 @@
     function extractPolygonFromPatch(ppEl) {
       const exteriorEl = gmlFirst(gmlFirst(ppEl, 'exterior') || ppEl, 'posList');
       if (!exteriorEl) return null;
-
       const exterior = parsePosListToRing(exteriorEl.textContent);
-
-      const interiorEls = gmlAll(ppEl, 'interior');
-      const interiors = interiorEls
+      const interiors = gmlAll(ppEl, 'interior')
         .map(el => gmlFirst(el, 'posList'))
         .filter(Boolean)
         .map(el => parsePosListToRing(el.textContent));
-
       return { exterior, interiors };
     }
 
     function parseGml(xmlString, ref14) {
       const doc = new DOMParser().parseFromString(xmlString, 'text/xml');
-
       const fcEl = doc.documentElement;
+
       if (fcEl.getAttribute('numberReturned') === '0') {
         return { ref14, polygons: [] };
       }
 
-      const members = gmlAll(fcEl, 'member');
       const polygons = [];
-      let area = null;
-      let label = null;
-      let referencePoint = null;
-      let beginLifespan = null;
+      let area = null, label = null, referencePoint = null, beginLifespan = null;
 
-      for (const member of members) {
+      for (const member of gmlAll(fcEl, 'member')) {
         const parcel = gmlFirst(member, 'CadastralParcel');
         if (!parcel) continue;
 
@@ -323,7 +474,6 @@
         const geomEl = gmlFirst(parcel, 'geometry');
         if (!geomEl) continue;
 
-        // Primary path: MultiSurface → surfaceMember → Surface → patches → PolygonPatch
         const msEl = gmlFirst(geomEl, 'MultiSurface');
         if (msEl) {
           for (const smEl of gmlAll(msEl, 'surfaceMember')) {
@@ -338,7 +488,6 @@
           }
         }
 
-        // Fallback: direct Polygon
         if (polygons.length === 0) {
           const polyEl = gmlFirst(geomEl, 'Polygon');
           if (polyEl) {
@@ -384,11 +533,7 @@
 
         for (const { exterior, interiors } of polygons) {
           const innerBoundaries = interiors.map(ring => `
-        <innerBoundaryIs>
-          <LinearRing>
-            <coordinates>${ringToKmlCoords(ring)}</coordinates>
-          </LinearRing>
-        </innerBoundaryIs>`).join('');
+        <innerBoundaryIs><LinearRing><coordinates>${ringToKmlCoords(ring)}</coordinates></LinearRing></innerBoundaryIs>`).join('');
 
           placemarks.push(`
     <Placemark>
@@ -396,11 +541,7 @@
       <name>${escapeXml(ref14)}</name>
       <description>${description}</description>${extendedData}
       <Polygon>
-        <outerBoundaryIs>
-          <LinearRing>
-            <coordinates>${ringToKmlCoords(exterior)}</coordinates>
-          </LinearRing>
-        </outerBoundaryIs>${innerBoundaries}
+        <outerBoundaryIs><LinearRing><coordinates>${ringToKmlCoords(exterior)}</coordinates></LinearRing></outerBoundaryIs>${innerBoundaries}
       </Polygon>
     </Placemark>`);
         }
@@ -410,13 +551,8 @@
 <kml xmlns="http://www.opengis.net/kml/2.2">
   <Document>
     <Style id="parcel">
-      <LineStyle>
-        <color>${outlineColor}</color>
-        <width>2</width>
-      </LineStyle>
-      <PolyStyle>
-        <color>${fillColor}</color>
-      </PolyStyle>
+      <LineStyle><color>${outlineColor}</color><width>2</width></LineStyle>
+      <PolyStyle><color>${fillColor}</color></PolyStyle>
     </Style>${placemarks.join('')}
   </Document>
 </kml>`;
@@ -428,14 +564,13 @@
     function renderKmlOnMap(kmlString, color) {
       if (parcelLayer) { map.removeLayer(parcelLayer); parcelLayer = null; }
 
+      mapHint.style.display = 'none';
+
       const kmlDom = new DOMParser().parseFromString(kmlString, 'text/xml');
       const geojson = toGeoJSON.kml(kmlDom);
 
       const hex = (color || '#ff6600').replace('#', '');
-      const r = parseInt(hex.slice(0, 2), 16);
-      const g = parseInt(hex.slice(2, 4), 16);
-      const b = parseInt(hex.slice(4, 6), 16);
-      const fillColor = `rgb(${r},${g},${b})`;
+      const fillColor = `rgb(${parseInt(hex.slice(0,2),16)},${parseInt(hex.slice(2,4),16)},${parseInt(hex.slice(4,6),16)})`;
 
       parcelLayer = L.geoJSON(geojson, {
         style: { color: fillColor, weight: 2, opacity: 1, fillColor, fillOpacity: 0.35 },
@@ -443,7 +578,7 @@
           const p = feature.properties || {};
           const lines = [];
           if (p.name) lines.push(`<strong>${p.name}</strong>`);
-          if (p.description) lines.push(p.description);
+          if (p.description) lines.push(p.description.replace(/\n/g, '<br>'));
           if (lines.length) layer.bindPopup(lines.join('<br>'));
         }
       }).addTo(map);
@@ -483,14 +618,14 @@
         return;
       }
 
-      const color = document.getElementById('color').value;
+      const color = colorInput.value;
       const fillColor    = hexToKmlColor(color, '7f');
       const outlineColor = hexToKmlColor(color, 'ff');
 
       btnMap.disabled = true;
       btnDownload.disabled = true;
       setStatus(`Cargando ${refs.length} parcela${refs.length !== 1 ? 's' : ''}...`);
-      progressWrap.style.display = 'block';
+      progressWrap.style.display = 'flex';
       setProgress(0, refs.length);
 
       const results = [];
@@ -517,10 +652,10 @@
       } else {
         const kml = buildKml(results, fillColor, outlineColor);
         if (mode === 'map') {
-          setStatus(`¡Listo! ${results.length} parcela${results.length !== 1 ? 's' : ''} cargadas en el mapa.`, 'ok');
+          setStatus(`${results.length} parcela${results.length !== 1 ? 's' : ''} cargadas.`, 'ok');
           renderKmlOnMap(kml, color);
         } else {
-          setStatus('¡Listo! Descargando archivo KML...', 'ok');
+          setStatus('Descargando archivo KML...', 'ok');
           triggerDownload(kml, 'parcelas.kml');
         }
       }
