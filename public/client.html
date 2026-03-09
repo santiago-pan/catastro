@@ -231,17 +231,20 @@
 
     /* ── Mobile ── */
     @media (max-width: 767px) {
-      html, body { overflow: auto; }
+      html, body { height: auto; min-height: 100vh; overflow: auto; }
 
       .layout {
         grid-template-columns: 1fr;
         grid-template-rows: 55vw auto;
         overflow: visible;
+        min-height: unset;
       }
 
-      #map-container { min-height: 260px; }
+      #map-container { height: 55vw; min-height: 260px; }
 
-      .sidebar { border-right: none; border-top: 1px solid #e2e5ea; overflow: visible; }
+      #map { height: 100%; }
+
+      .sidebar { border-right: none; border-top: 1px solid #e2e5ea; overflow: visible; height: auto; }
 
       textarea { height: 120px; }
     }
