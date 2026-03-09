@@ -5,3 +5,4 @@ _tmp*
 
 # Generated KML output
 parcelas_*.kml
+.claude/settings.local.json
