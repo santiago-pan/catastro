@@ -231,20 +231,33 @@
 
     /* ── Mobile ── */
     @media (max-width: 767px) {
-      html, body { height: auto; min-height: 100vh; overflow: auto; }
+      html, body { height: auto; overflow: auto; }
 
       .layout {
-        grid-template-columns: 1fr;
-        grid-template-rows: 55vw auto;
+        display: flex;
+        flex-direction: column;
+        flex: none;
+        height: auto;
         overflow: visible;
-        min-height: unset;
       }
 
-      #map-container { height: 55vw; min-height: 260px; }
+      #map-container {
+        order: -1;
+        height: 55vw;
+        min-height: 260px;
+        flex-shrink: 0;
+      }
 
       #map { height: 100%; }
 
-      .sidebar { border-right: none; border-top: 1px solid #e2e5ea; overflow: visible; height: auto; }
+      .sidebar {
+        order: 1;
+        flex-shrink: 0;
+        height: auto;
+        border-right: none;
+        border-top: 1px solid #e2e5ea;
+        overflow: visible;
+      }
 
       textarea { height: 120px; }
     }
