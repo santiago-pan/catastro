@@ -184,9 +184,12 @@
       color: #666;
       min-height: 1.1rem;
       line-height: 1.4;
+      white-space: pre-line;
+      overflow-wrap: anywhere;
     }
-    #status.ok  { color: #1e7e34; font-weight: 600; }
-    #status.err { color: #c0392b; font-weight: 600; }
+    #status.ok   { color: #1e7e34; font-weight: 600; }
+    #status.warn { color: #a15c00; font-weight: 600; }
+    #status.err  { color: #c0392b; font-weight: 600; }
 
     /* Footer note */
     .sidebar-footer {
@@ -279,7 +282,7 @@
     <aside class="sidebar">
 
       <div class="sidebar-section">
-        <span class="field-label">Referencias catastrales</span>
+        <label class="field-label" for="refs">Referencias catastrales</label>
         <textarea
           id="refs"
           placeholder="Una referencia por línea&#10;14 ó 20 caracteres&#10;&#10;Ej: 1234567AB1234A0001XY"
@@ -316,7 +319,7 @@
         <div class="progress-label" id="progress-label"></div>
       </div>
 
-      <span id="status"></span>
+      <span id="status" role="status" aria-live="polite"></span>
 
       <div class="sidebar-footer">
         Datos procedentes del Catastro de España (INSPIRE WFS).<br>
@@ -386,6 +389,7 @@
     // Sync color swatch preview
     colorInput.addEventListener('input', () => {
       colorPreview.style.background = colorInput.value;
+      if (parcelLayer) parcelLayer.setStyle(parcelStyle(colorInput.value));
       updateUrl();
     });
 
@@ -444,6 +448,14 @@
 
     function escapeXml(str) {
       return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function escapeHtml(str) {
+      return escapeXml(String(str)).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function plural(n, one, many) {
+      return `${n} ${n === 1 ? one : many}`;
     }
 
     function hexToKmlColor(hex, alpha = '7f') {
@@ -540,6 +552,7 @@
         const geomEl = gmlFirst(parcel, 'geometry');
         if (!geomEl) continue;
 
+        const countBefore = polygons.length;
         const msEl = gmlFirst(geomEl, 'MultiSurface');
         if (msEl) {
           for (const smEl of gmlAll(msEl, 'surfaceMember')) {
@@ -554,7 +567,7 @@
           }
         }
 
-        if (polygons.length === 0) {
+        if (polygons.length === countBefore) {
           const polyEl = gmlFirst(geomEl, 'Polygon');
           if (polyEl) {
             const polygon = extractPolygonFromPatch(polyEl);
@@ -627,6 +640,11 @@
     // -------------------------------------------------------------------------
     // Map rendering
     // -------------------------------------------------------------------------
+    function parcelStyle(color) {
+      const c = color || '#ff6600';
+      return { color: c, weight: 2, opacity: 1, fillColor: c, fillOpacity: 0.35 };
+    }
+
     function renderKmlOnMap(kmlString, color) {
       if (parcelLayer) { map.removeLayer(parcelLayer); parcelLayer = null; }
 
@@ -635,16 +653,13 @@
       const kmlDom = new DOMParser().parseFromString(kmlString, 'text/xml');
       const geojson = toGeoJSON.kml(kmlDom);
 
-      const hex = (color || '#ff6600').replace('#', '');
-      const fillColor = `rgb(${parseInt(hex.slice(0,2),16)},${parseInt(hex.slice(2,4),16)},${parseInt(hex.slice(4,6),16)})`;
-
       parcelLayer = L.geoJSON(geojson, {
-        style: { color: fillColor, weight: 2, opacity: 1, fillColor, fillOpacity: 0.35 },
+        style: parcelStyle(color),
         onEachFeature(feature, layer) {
           const p = feature.properties || {};
           const lines = [];
-          if (p.name) lines.push(`<strong>${p.name}</strong>`);
-          if (p.description) lines.push(p.description.replace(/\n/g, '<br>'));
+          if (p.name) lines.push(`<strong>${escapeHtml(p.name)}</strong>`);
+          if (p.description) lines.push(escapeHtml(p.description).replace(/\n/g, '<br>'));
           if (lines.length) layer.bindPopup(lines.join('<br>'));
         }
       }).addTo(map);
@@ -672,15 +687,37 @@
     // -------------------------------------------------------------------------
     // Main fetch loop
     // -------------------------------------------------------------------------
-    function parseRefs() {
+    // Returns valid 14-char refs (deduplicated) and the input lines that were rejected.
+    function parseInput() {
       const lines = textarea.value.split('\n').map(l => l.trim()).filter(Boolean);
-      return [...new Set(lines.map(refcat14).filter(r => r.length === 14))];
+      const valid = [];
+      const invalid = [];
+      for (const line of lines) {
+        const ref14 = refcat14(line);
+        if (ref14.length === 14) valid.push(ref14);
+        else invalid.push(line);
+      }
+      return { lines, valid: [...new Set(valid)], invalid };
     }
 
+    function parseRefs() {
+      return parseInput().valid;
+    }
+
+    // Per-reference cache: ref14 -> parsed parcel, or null when Catastro has no such parcel.
+    // Network errors are not cached, so those references are retried on the next run.
+    const parcelCache = new Map();
+
     async function run(mode) {
-      const refs = parseRefs();
+      const { lines, valid: refs, invalid } = parseInput();
+      if (lines.length === 0) {
+        setStatus('Introduce al menos una referencia catastral.', 'err');
+        textarea.focus();
+        return;
+      }
       if (refs.length === 0) {
-        setStatus('Las referencias deben tener al menos 14 caracteres.', 'err');
+        setStatus('Ninguna referencia es válida: deben tener 14 ó 20 caracteres.', 'err');
+        textarea.focus();
         return;
       }
 
@@ -688,42 +725,58 @@
       const fillColor    = hexToKmlColor(color, '7f');
       const outlineColor = hexToKmlColor(color, 'ff');
 
+      const toFetch = refs.filter(r => !parcelCache.has(r));
+      const failed = [];
+
       btnMap.disabled = true;
       btnDownload.disabled = true;
-      setStatus(`Cargando ${refs.length} parcela${refs.length !== 1 ? 's' : ''}...`);
-      progressWrap.style.display = 'flex';
-      setProgress(0, refs.length);
 
-      const results = [];
-      let done = 0;
+      if (toFetch.length > 0) {
+        setStatus(`Cargando ${plural(toFetch.length, 'parcela', 'parcelas')}...`);
+        progressWrap.style.display = 'flex';
+        setProgress(0, toFetch.length);
 
-      for (let i = 0; i < refs.length; i++) {
-        const ref14 = refs[i];
-        try {
-          const xml = await fetchParcelGml(ref14);
-          const parcel = parseGml(xml, ref14);
-          if (parcel.polygons.length > 0) results.push(parcel);
-        } catch (err) {
-          console.warn(`Error fetching ${ref14}:`, err.message);
+        for (let i = 0; i < toFetch.length; i++) {
+          const ref14 = toFetch[i];
+          try {
+            const xml = await fetchParcelGml(ref14);
+            const parcel = parseGml(xml, ref14);
+            parcelCache.set(ref14, parcel.polygons.length > 0 ? parcel : null);
+          } catch (err) {
+            console.warn(`Error fetching ${ref14}:`, err.message);
+            failed.push(ref14);
+          }
+          setProgress(i + 1, toFetch.length);
+          if (i < toFetch.length - 1) await sleep(300);
         }
-        done++;
-        setProgress(done, refs.length);
-        if (i < refs.length - 1) await sleep(300);
+
+        progressWrap.style.display = 'none';
       }
 
-      progressWrap.style.display = 'none';
+      const results = [];
+      const notFound = [];
+      for (const ref14 of refs) {
+        if (!parcelCache.has(ref14)) continue; // fetch failed this run
+        const parcel = parcelCache.get(ref14);
+        if (parcel) results.push(parcel);
+        else notFound.push(ref14);
+      }
+
+      const problems = [];
+      if (notFound.length) problems.push(`No encontradas: ${notFound.join(', ')}`);
+      if (failed.length)   problems.push(`Error de conexión (reintenta): ${failed.join(', ')}`);
+      if (invalid.length)  problems.push(`Formato no válido: ${invalid.join(', ')}`);
 
       if (results.length === 0) {
-        setStatus('No se encontraron parcelas válidas.', 'err');
+        setStatus(['No se encontraron parcelas válidas.', ...problems].join('\n'), 'err');
       } else {
         const kml = buildKml(results, fillColor, outlineColor);
-        if (mode === 'map') {
-          setStatus(`${results.length} parcela${results.length !== 1 ? 's' : ''} cargadas.`, 'ok');
-          renderKmlOnMap(kml, color);
-        } else {
-          setStatus('Descargando archivo KML...', 'ok');
-          triggerDownload(kml, 'parcelas.kml');
-        }
+        const summary = mode === 'map'
+          ? `${plural(results.length, 'parcela cargada', 'parcelas cargadas')}.`
+          : `KML descargado con ${plural(results.length, 'parcela', 'parcelas')}.`;
+        setStatus([summary, ...problems].join('\n'), problems.length ? 'warn' : 'ok');
+        if (mode === 'map') renderKmlOnMap(kml, color);
+        else triggerDownload(kml, 'parcelas.kml');
       }
 
       btnMap.disabled = false;
