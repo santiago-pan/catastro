@@ -13,6 +13,12 @@ single KML file for Google Earth, QGIS, or any GIS tool.
 ![No build step](https://img.shields.io/badge/build-none-lightgrey)
 ![No backend](https://img.shields.io/badge/backend-not%20required-blue)
 
+<br>
+
+<img src="docs/screenshot.jpg" alt="Visor Catastral showing four public parcels in central Madrid on a satellite map" width="100%">
+
+<sub>Public landmarks along Madrid's Paseo del Prado: Museo del Prado, Real Jardín Botánico, Parque del Retiro and Museo Reina Sofía.</sub>
+
 </div>
 
 ---
@@ -54,6 +60,17 @@ Then open `http://localhost:3000/client.html`.
 2. Optionally pick a parcel colour.
 3. Click **Ver en mapa** to draw the parcels on the map, or **Descargar KML** to download `parcelas.kml`.
 4. Copy the page URL to share exactly what you're seeing.
+
+Want to try it right away? These references are public landmarks in Madrid (the ones in the screenshot above):
+
+```
+1341701VK4714A   Museo del Prado
+1538201VK4713H   Real Jardín Botánico
+2043581VK4724C   Parque del Retiro
+1134901VK4713C   Museo Reina Sofía
+```
+
+Paste just the reference codes, one per line.
 
 > **Tip:** Only the first 14 characters of a reference identify the parcel. The last 6 characters of a 20-character reference identify a property unit within it, so both formats work.
 
